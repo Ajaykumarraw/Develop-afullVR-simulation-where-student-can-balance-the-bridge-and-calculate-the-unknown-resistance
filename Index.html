@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>VR Wheatstone Bridge Simulation</title>
+    <!-- 1. A-Frame Library for WebVR -->
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <!-- 2. A-Frame GUI for the Slider (Variable Resistor) -->
+    <script src="https://rawcdn.githack.com/supermedium/aframe-gui/3241470/dist/aframe-gui.min.js"></script>
+</head>
+<body>
+
+<script>
+    // --- Custom A-Frame Component for Wheatstone Bridge Logic ---
+    AFRAME.registerComponent('wheatstone-bridge-logic', {
+        schema: {
+            R1: {type: 'number', default: 100}, // Known Resistor 1 (R_P)
+            R2: {type: 'number', default: 1000}, // Known Resistor 2 (R_Q)
+            Rx_target: {type: 'number', default: 250}, // The Unknown Resistance value (R_X)
+            R_variable: {type: 'number', default: 1}, // Variable Resistor (R_L) - controlled by slider
+            V_supply: {type: 'number', default: 10} // Power Supply Voltage
+        },
+
+        init: function () {
+            this.galvanometer = document.querySelector('#galvanometer-text');
+            this.calculationDisplay = document.querySelector('#calculation-text');
+            this.variableSlider = document.querySelector('#variable-slider');
+            
+            // Set the slider's initial min/max range based on the target R_x for a good experience
+            // Max is set higher than Rx_target to allow finding the balance point
+            this.variableSlider.setAttribute('gui-slider', 'min', 1);
+            this.variableSlider.setAttribute('gui-slider', 'max', 500);
+            this.variableSlider.setAttribute('gui-slider', 'value', this.data.R_variable);
+
+            // Listen for slider changes
+            this.variableSlider.addEventListener('gui-slider-changed', this.updateBridge.bind(this));
+
+            // Initial update
+            this.updateBridge({detail: {value: this.data.R_variable}});
+        },
+
+        updateBridge: function (evt) {
+            const data = this.data;
+            data.R_variable = evt.detail.value;
+            const R_L = data.R_variable;
+            const R_P = data.R1;
+            const R_Q = data.R2;
+            const R_X = data.Rx_target;
+            const V_S = data.V_supply;
+
+            // 1. Calculate the Voltage at the Midpoint of the two branches:
+            // V_out = V_P - V_L
+            
+            // Voltage across R_P (and R_X): V_P = V_S * (R_X / (R_P + R_X))
+            const V_P = V_S * (R_X / (R_P + R_X));
+
+            // Voltage across R_L (and R_Q): V_L = V_S * (R_L / (R_Q + R_L))
+            const V_L = V_S * (R_L / (R_Q + R_L));
+
+            // Galvanometer Voltage (Output Voltage): V_G = V_P - V_L
+            const V_G = V_P - V_L;
+
+            // 2. Check for balance:
+            const isBalanced = Math.abs(V_G) < 0.05; // Use a small tolerance for "zero"
+
+            // 3. Update Galvanometer Display
+            let galvanometerText = `V_G: ${V_G.toFixed(3)} V`;
+            let galvanometerColor = 'white';
+            
+            if (isBalanced) {
+                galvanometerText = `BRIDGE BALANCED! (V_G ≈ 0 V)`;
+                galvanometerColor = 'lime';
+                this.el.setAttribute('animation__balance', 'property: components.material.material.color; to: lime; dur: 500; loop: 1; dir: alternate;');
+                
+                // Calculate and display the Unknown Resistance (R_X)
+                // The balance condition is: R_X / R_P = R_L / R_Q
+                // Therefore: R_X = R_L * (R_P / R_Q)
+                const calculated_Rx = R_L * (R_P / R_Q);
+                this.calculationDisplay.setAttribute('text', 
+                    `value: Calculated R_X:\n${calculated_Rx.toFixed(2)} Ω\nTarget: ${R_X.toFixed(2)} Ω\nRatio: R_X = R_L * (R_P / R_Q)`,
+                    'color', 'yellow');
+            } else {
+                this.el.removeAttribute('animation__balance');
+                this.el.setAttribute('material', 'color', 'red');
+                if (V_G > 0) {
+                    galvanometerText += "\n(Current flows R_P to R_L)";
+                } else {
+                    galvanometerText += "\n(Current flows R_L to R_P)";
+                }
+
+                this.calculationDisplay.setAttribute('text', 'value', 'Adjust R_L to balance the bridge (V_G ≈ 0 V)', 'color', 'white');
+            }
+
+            // Update display text
+            this.galvanometer.setAttribute('text', {
+                value: galvanometerText,
+                color: galvanometerColor
+            });
+
+            // Update the variable resistor's label in the 3D scene
+            document.querySelector('#R_variable-value').setAttribute('text', 'value', `R_L: ${R_L.toFixed(1)} Ω`);
+        }
+    });
+</script>
+
+<a-scene wheatstone-bridge-logic="R1: 100; R2: 1000; Rx_target: 250;">
+    <!-- CAMERA AND CURSOR SETUP (for VR interaction) -->
+    <a-entity camera look-controls position="0 1.6 4">
+        <a-cursor raycaster="objects: .collidable" color="white"></a-cursor>
+    </a-entity>
+    
+    <!-- ENVIRONMENT -->
+    <a-sky color="#24A0ED"></a-sky>
+    <a-plane static-body rotation="-90 0 0" width="10" height="10" color="#333" shadow></a-plane>
+
+    <!-- WHEATSTONE BRIDGE COMPONENTS (Diamond/Rhombus Layout on a Table) -->
+    <a-box id="table" position="0 0.5 0" depth="2.5" height="1" width="4" color="#8B4513"></a-box>
+
+    <!-- Resistors (R1, R2, Rx, R_Variable) - Represented by colored boxes -->
+    
+    <!-- R_P (R1: 100Ω) - Top Left -->
+    <a-box position="-1 1.5 -0.5" rotation="0 45 0" color="#5a5a5a" depth="0.1" height="0.1" width="1.4" id="R1-box">
+        <a-text value="R_P: 100Ω" position="0 0.3 0" width="5" color="white"></a-text>
+    </a-box>
+    
+    <!-- R_Q (R2: 1000Ω) - Top Right -->
+    <a-box position="1 1.5 -0.5" rotation="0 -45 0" color="#5a5a5a" depth="0.1" height="0.1" width="1.4" id="R2-box">
+        <a-text value="R_Q: 1000Ω" position="0 0.3 0" width="5" color="white"></a-text>
+    </a-box>
+
+    <!-- R_X (Unknown: 250Ω) - Bottom Left -->
+    <a-box position="-1 1.5 0.5" rotation="0 -45 0" color="#0000ff" depth="0.1" height="0.1" width="1.4" id="Rx-box">
+        <a-text value="R_X: UNKNOWN" position="0 0.3 0" width="5" color="white"></a-text>
+    </a-box>
+
+    <!-- R_L (Variable) - Bottom Right -->
+    <a-box position="1 1.5 0.5" rotation="0 45 0" color="#00ff00" depth="0.1" height="0.1" width="1.4" id="R_variable-box">
+        <a-text id="R_variable-value" value="R_L: 1.0 Ω" position="0 0.3 0" width="5" color="white"></a-text>
+    </a-box>
+
+    <!-- Wires and Power Supply Connection -->
+    <!-- Wires connecting the points (simplified as lines/cylinders) -->
+    <a-cylinder radius="0.02" height="1.8" color="yellow" rotation="0 45 90" position="0 1.5 -1.2"></a-cylinder> <!-- Top Horizontal Wire (V_S) -->
+    <a-cylinder radius="0.02" height="1.8" color="yellow" rotation="0 45 90" position="0 1.5 1.2"></a-cylinder> <!-- Bottom Horizontal Wire (Ground) -->
+    
+    <!-- Galvanometer (G) - Connected between the two midpoints -->
+    <a-box id="galvanometer" position="0 1.5 0" color="red" depth="0.5" height="0.5" width="0.5">
+        <a-text id="galvanometer-text" 
+            value="V_G: 0.000 V" 
+            align="center" 
+            position="0 0 0.26" 
+            width="2.5" 
+            color="white">
+        </a-text>
+    </a-box>
+
+    <!-- CONTROL PANEL & OUTPUT DISPLAY -->
+    <a-box position="2.5 1.5 -1" depth="0.1" height="1.5" width="1.5" color="#444" rotation="0 -30 0"></a-box>
+
+    <!-- R_Variable Slider (R_L) -->
+    <a-entity 
+        id="variable-slider"
+        class="collidable"
+        gui-slider="
+            min: 1; 
+            max: 500; 
+            initial-value: 1; 
+            step: 0.1; 
+            orientation: horizontal;
+            width: 1;
+            active-color: #00ff00;
+            handle-color: #008000;"
+        position="2.3 1.9 -0.9" rotation="0 -30 0">
+    </a-entity>
+    <a-text value="Variable Resistor (R_L)" position="2.3 2.1 -0.9" width="3" rotation="0 -30 0" color="white"></a-text>
+
+    <!-- Calculation Output Display -->
+    <a-text 
+        id="calculation-text" 
+        value="Adjust R_L to balance the bridge (V_G ≈ 0 V)" 
+        position="2.3 1.4 -0.9" 
+        width="2.5" 
+        rotation="0 -30 0" 
+        color="white" 
+        align="center">
+    </a-text>
+
+</a-scene>
+</body>
+</html>
