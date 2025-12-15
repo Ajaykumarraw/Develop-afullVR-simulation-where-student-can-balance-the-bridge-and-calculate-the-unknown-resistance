@@ -1,20 +1,20 @@
 ## Introduction
 
 
-<b>Discipline | <b>Fill your discipline name here
+<b>Discipline | <b>Information  Technology
 :--|:--|
-<b> Lab | <b> Fill your lab name here
-<b> Experiment|     <b> Fill your experiment name and number here
+<b> Lab | <b> Virtual Lab
+<b> Experiment|     <b> Develoop a full vr simulation
 
 ### About the Experiment 
 
-Fill a brief description of this experiment here
+Develop-afullVR-simulation-where-student-can-balance-the-bridge-and-calculate-the-unknown-resistance/tree/main
 
-<b>Name of Developer | <b> Fill the name of experiment owner here 
+<b>Name of Developer | <b> Ajay Kumar
 :--|:--|
-<b> Institute | <b>  
-<b> Email id|     <b>  
-<b> Department |  
+<b> Institute | <b> REC Banda 
+<b> Email id|     <b>  ajaykmr8172@gmail.com
+<b> Department |  Information Technology
 
 ### Contributors List
 
